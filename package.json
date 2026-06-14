@@ -1,0 +1,50 @@
+{
+  "name": "wallet-court",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wallet Court / Roast My Wallet Court for ETHGlobal New York 2026.",
+  "packageManager": "pnpm@10.15.1",
+  "engines": {
+    "node": ">=20.20.0"
+  },
+  "scripts": {
+    "dev": "node node_modules/next/dist/bin/next dev",
+    "build": "node node_modules/next/dist/bin/next build",
+    "start": "node node_modules/next/dist/bin/next start",
+    "lint": "node node_modules/tsx/dist/cli.mjs scripts/lint.ts",
+    "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
+    "test": "node node_modules/tsx/dist/cli.mjs scripts/run-tests.ts",
+    "test:e2e": "node node_modules/@playwright/test/cli.js test",
+    "test:mcp": "node node_modules/tsx/dist/cli.mjs scripts/test-mcp.ts",
+    "scorecard": "node node_modules/tsx/dist/cli.mjs scripts/scorecard.ts",
+    "validate": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+  },
+  "dependencies": {
+    "@google-cloud/bigquery": "8.1.1",
+    "@react-three/fiber": "9.3.0",
+    "lucide-react": "0.468.0",
+    "next": "15.5.19",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "three": "0.180.0",
+    "viem": "2.38.5",
+    "zod": "4.1.12"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@tailwindcss/postcss": "4.1.17",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.2",
+    "@types/node": "20.19.25",
+    "@types/react": "19.1.17",
+    "@types/react-dom": "19.1.9",
+    "@types/three": "^0.184.1",
+    "eslint": "9.39.1",
+    "eslint-config-next": "15.5.19",
+    "jsdom": "26.1.0",
+    "tailwindcss": "4.1.17",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

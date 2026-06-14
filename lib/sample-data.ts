@@ -1,0 +1,217 @@
+import type { CourtAgent, CourtCase, DamagesRecipient, TrialTranscript, WalletEvidence } from "@/lib/types";
+
+export const SAMPLE_WALLET = "0xBEEF00000000000000000000000000000000CAFE" as const;
+
+export const sampleEvidence: WalletEvidence = {
+  address: SAMPLE_WALLET,
+  chainId: 1,
+  mode: "demo/mock",
+  status: "partial",
+  summary: {
+    nativeBalanceEth: "0.0420",
+    transactionCount: 237,
+    tokenCount: 17,
+    dustCount: 11,
+    stablecoinCount: 0,
+  },
+  tokenBalances: [
+    {
+      tokenAddress: "native",
+      symbol: "ETH",
+      name: "Ether",
+      formattedBalance: "0.0420",
+      usdValue: 245.31,
+    },
+    {
+      tokenAddress: "0x0000000000000000000000000000000000000001",
+      symbol: "ZINU",
+      name: "Zombie Inu",
+      formattedBalance: "99.9B",
+      usdValue: 2.14,
+      ageDays: 812,
+    },
+    {
+      tokenAddress: "0x0000000000000000000000000000000000000002",
+      symbol: "RUG",
+      name: "Rug Classic",
+      formattedBalance: "420000",
+      usdValue: 0.73,
+      ageDays: 640,
+    },
+  ],
+  evidence: [
+    {
+      id: "ev_failed_trade_eth_unknown_2024_05_12",
+      category: "failed_trade",
+      title: "Failed Trade",
+      summary: "Bought high, sold low on an ETH to unknown-token round trip.",
+      amountUsd: -1842.73,
+      tokenSymbol: "UNKNOWN",
+      occurredAt: "2024-05-12",
+      source: "demo/mock",
+      confidence: "medium",
+    },
+    {
+      id: "ev_bad_token_purchase_zinu_2024_04_03",
+      category: "bad_token_purchase",
+      title: "Bad Token Purchase",
+      summary: "Acquired a suspiciously large ZINU position now worth less than lunch.",
+      amountUsd: -623.11,
+      tokenSymbol: "ZINU",
+      occurredAt: "2024-04-03",
+      source: "demo/mock",
+      confidence: "medium",
+    },
+    {
+      id: "ev_excessive_gas_237_txs",
+      category: "gas",
+      title: "Excessive Gas Fees",
+      summary: "237 transactions with low remaining wallet value.",
+      amountUsd: -412.68,
+      source: "demo/mock",
+      confidence: "high",
+    },
+    {
+      id: "ev_dust_collector_11_tokens",
+      category: "dust",
+      title: "Dust & Junk",
+      summary: "11 tiny token positions are still haunting the wallet.",
+      amountUsd: -37.42,
+      source: "demo/mock",
+      confidence: "high",
+    },
+    {
+      id: "ev_missed_eth_1200",
+      category: "missed_opportunity",
+      title: "Missed Opportunity",
+      summary: "Did not buy ETH at $1,200 according to sample case notes.",
+      amountUsd: -3215,
+      occurredAt: "2023-06-18",
+      source: "demo/mock",
+      confidence: "low",
+    },
+  ],
+  unavailable: ["Sample defendant evidence is a labeled demo fixture for visual QA."],
+};
+
+export const sampleAgents: CourtAgent[] = [
+  {
+    id: "judge",
+    role: "judge",
+    displayName: "Honorable Halldon",
+    ensName: "halldon.eth",
+    source: "demo/mock",
+    status: "configured-unresolved",
+    x402Support: true,
+    reputationScore: 88,
+    textRecords: {},
+  },
+  {
+    id: "prosecutor",
+    role: "prosecutor",
+    displayName: "Gas Fee Counsel",
+    ensName: "prosecutor.walletcourt.eth",
+    source: "demo/mock",
+    status: "configured-unresolved",
+    x402Support: true,
+    reputationScore: 83,
+    textRecords: {},
+  },
+  {
+    id: "defense",
+    role: "defense",
+    displayName: "Copium Counsel",
+    ensName: "defense.walletcourt.eth",
+    source: "demo/mock",
+    status: "configured-unresolved",
+    x402Support: false,
+    reputationScore: 72,
+    textRecords: {},
+  },
+  {
+    id: "witness",
+    role: "witness",
+    displayName: "Liquidity Witness",
+    ensName: "witness.walletcourt.eth",
+    source: "demo/mock",
+    status: "configured-unresolved",
+    x402Support: true,
+    reputationScore: 79,
+    textRecords: {},
+  },
+  {
+    id: "bailiff",
+    role: "bailiff",
+    displayName: "Swap Bailiff",
+    ensName: "bailiff.walletcourt.eth",
+    source: "demo/mock",
+    status: "configured-unresolved",
+    x402Support: true,
+    reputationScore: 80,
+    textRecords: {},
+  },
+];
+
+export const sampleDamagesRecipient: DamagesRecipient = {
+  displayName: "Damages Payment Clerk",
+  ensName: "payhalldon.eth",
+  purpose: "Court-ordered damages and demo payment destination.",
+  source: "demo/mock",
+  status: "configured-unresolved",
+  unavailableReason: "Sample court record uses payhalldon.eth as a labeled demo payment destination.",
+  textRecords: {},
+};
+
+export const sampleTranscript: TrialTranscript = {
+  charges: [
+    {
+      id: "charge_dead_bags",
+      title: "Bagholder in the First Degree",
+      severity: "felony",
+      evidenceIds: ["ev_bad_token_purchase_zinu_2024_04_03", "ev_dust_collector_11_tokens"],
+      explanation: "The defendant maintained a museum-grade collection of assets whose charts appear to be falling down stairs.",
+    },
+    {
+      id: "charge_gas_victim",
+      title: "Gas Fee Victimhood",
+      severity: "misdemeanor",
+      evidenceIds: ["ev_excessive_gas_237_txs"],
+      explanation: "The chain extracted rent with the enthusiasm of a landlord near a subway stop.",
+    },
+  ],
+  prosecutorArgument:
+    "Members of the jury, this wallet did not diversify. It scattered breadcrumbs across the memecoin forest and called it strategy.",
+  defenseArgument:
+    "My client was early, not wrong. Extremely early. Possibly geologic-era early.",
+  judgeRoast:
+    "I have seen healthier portfolios in phishing emails. Still, the court detects a faint pulse and recommends redemption.",
+  verdict: "guilty",
+  juryVote: { guilty: 8, total: 11 },
+  sentence: "Sentence: one redemption swap through Uniswap, with symbolic damages payable to payhalldon.eth before the next token with a dog logo appears.",
+  evidenceIds: [
+    "ev_failed_trade_eth_unknown_2024_05_12",
+    "ev_bad_token_purchase_zinu_2024_04_03",
+    "ev_excessive_gas_237_txs",
+    "ev_dust_collector_11_tokens",
+  ],
+};
+
+export const sampleCase: CourtCase = {
+  id: "sample-defendant",
+  wallet: SAMPLE_WALLET,
+  createdAt: "2026-06-13T00:00:00.000Z",
+  mode: "demo/mock",
+  evidence: sampleEvidence,
+  agents: sampleAgents,
+  damagesRecipient: sampleDamagesRecipient,
+  transcript: sampleTranscript,
+  quote: {
+    mode: "demo/mock",
+    status: "quoted",
+    tokenIn: "eligible assets",
+    tokenOut: "ETH",
+    amountIn: "$245.31",
+    amountOut: "0.042 ETH",
+    unavailableReason: "Demo quote only. Real quotes require UNISWAP_API_KEY.",
+  },
+};

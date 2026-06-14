@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.env*.local
+.secrets/
+.next/
+node_modules/
+coverage/
+playwright-report/
+test-results/
+.playwright-mcp/
+dist/
+*.tsbuildinfo
+.vercel
