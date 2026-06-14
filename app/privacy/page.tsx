@@ -5,7 +5,7 @@ export default function PrivacyPage() {
     <SimpleInfoPage
       eyebrow="Privacy"
       title="Privacy Policy"
-      intro="Wallet Court processes public blockchain data for a wallet address the user supplies. This draft policy is for hackathon demo and developer-mode testing."
+      intro="Wallet Court processes public blockchain data for an ENS name or wallet address the user supplies. This draft policy is for hackathon demo and developer-mode testing."
       sections={[
         {
           title: "Data Used",

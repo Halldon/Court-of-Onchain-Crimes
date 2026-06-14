@@ -61,6 +61,11 @@ export type WalletEvidenceItem = {
 
 export type WalletEvidence = {
   address: `0x${string}`;
+  resolvedFrom: {
+    input: string;
+    kind: "address" | "ens";
+    ensName?: string;
+  };
   chainId: number;
   mode: IntegrationMode;
   status: "complete" | "partial" | "setup-required";
@@ -134,6 +139,7 @@ export type CourtCase = {
   agents: CourtAgent[];
   damagesRecipient: DamagesRecipient;
   transcript?: TrialTranscript;
+  transcriptSource?: "chatgpt" | "preview" | "sample";
   quote?: RedemptionQuote;
   txHash?: `0x${string}`;
 };

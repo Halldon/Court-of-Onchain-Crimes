@@ -14,7 +14,7 @@ type TrialResponse = {
 const trialSteps = [
   "Swearing in the wallet",
   "Reading onchain evidence",
-  "Asking the judge for a roast",
+  "Preparing ChatGPT-ready roast docket",
   "Validating cited exhibits",
   "Preparing the Uniswap sentence",
 ];
@@ -38,7 +38,7 @@ export function TrialForm() {
   async function submitTrial(nextAddress: string) {
     const trimmedAddress = nextAddress.trim();
     if (!trimmedAddress) {
-      setError("Enter a wallet address or use the sample defendant.");
+      setError("Enter an ENS name or Ethereum address, or use the sample defendant.");
       return;
     }
     setLoading(true);
@@ -54,6 +54,7 @@ export function TrialForm() {
         throw new Error(json.error ?? "Trial failed.");
       }
       setCourtCase(json.courtCase);
+      setAddress(json.courtCase.evidence.resolvedFrom.ensName ?? json.courtCase.evidence.resolvedFrom.input ?? json.courtCase.wallet);
     } catch (trialError) {
       setError(trialError instanceof Error ? trialError.message : "Trial failed.");
     } finally {
@@ -85,9 +86,9 @@ export function TrialForm() {
           >
             <input
               className="min-h-12 rounded-[6px] border border-white/15 bg-black/25 px-4 font-mono text-sm outline-none ring-[var(--cyan)] transition focus:ring-2"
-              placeholder="0x..."
+              placeholder="halldon.eth or 0x..."
               value={address}
-              aria-label="Wallet address"
+              aria-label="ENS name or wallet address"
               onChange={(event) => setAddress(event.target.value)}
             />
             <button
@@ -95,7 +96,7 @@ export function TrialForm() {
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[6px] bg-[var(--amber)] px-5 font-black text-[#1b1206] disabled:opacity-60"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Scale className="h-4 w-4" />}
-              {loading ? "Calling court" : "Try wallet"}
+              {loading ? "Calling court" : "Put on trial"}
             </button>
             <button
               type="button"

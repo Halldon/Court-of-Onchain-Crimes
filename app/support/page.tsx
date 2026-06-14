@@ -13,7 +13,7 @@ export default function SupportPage() {
         },
         {
           title: "Data Or Wallet Problems",
-          body: "Never share private keys, seed phrases, or signing secrets. Wallet Court only needs public wallet addresses and sponsor API credentials configured on the server.",
+          body: "Never share private keys, seed phrases, or signing secrets. Wallet Court only needs public ENS names or wallet addresses and sponsor API credentials configured on the server.",
         },
         {
           title: "Known Demo Limits",

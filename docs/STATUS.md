@@ -2,6 +2,38 @@
 
 ## 2026-06-14
 
+### Live demo hardening pass
+
+- Hardened the home courtroom flow for audience demos: the first screen now has one primary action, `ENS or wallet address` plus `Put on trial`, with the home-screen sample button removed.
+- Fixed live wallet submissions so the entered wallet remains visible, the docket updates without clearing back to the sample defendant, and non-JSON server failures show a readable court-safe error instead of `Unexpected token`.
+- Added deterministic fallback transcript generation for wallet scans without LLM output, so arbitrary valid wallets produce a coherent `redeemable` docket instead of `LLM court unavailable`.
+- Cleaned setup-limited wallet evidence copy and holograms: fallback scans now show `Limited Wallet Data`, `Demo-safe`, `Setup-limited`, and no sample loss labels like `BOUGHT HIGH` or raw wei amounts.
+- Made the verdict UI and 3D jury sign use the actual transcript verdict, so fallback cases no longer show `REDEEMABLE` in the document while a scene sign says `GUILTY`.
+- Switched final local demo serving to production mode on `http://localhost:3001/` to avoid Next dev/prod `.next` cache races during live demos.
+- Live browser smoke on `http://localhost:3001/` passed after submitting `0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045`: hydrated page, visible canvas, no home sample button, `REDEEMABLE` docket, readable Uniswap quote, no raw wei, no `configured-unresolved`, no `LLM court unavailable`, and no sample `BOUGHT HIGH` labels after submit.
+- Validation passed: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and `pnpm test:e2e` with 26/26 tests.
+
+### Launch-readiness swarm pass
+
+- Spawned parallel audits for wallet/ENS input, MCP/ChatGPT contract, sponsor integrations, and UI/QA polish.
+- Added first-class ENS-or-address input support through `resolveWalletIdentifier`; ENS names resolve through the configured Ethereum RPC, and non-checksummed sample addresses are normalized before onchain use.
+- Preserved ENS identity in the courtroom UI after resolution, updated the primary action to `Put on trial`, and changed labels/placeholders to `ENS name or wallet address`.
+- Added `resolvedFrom` metadata to wallet evidence and `transcriptSource` to court cases so sample, standalone preview, and ChatGPT-authored verdicts are labeled differently.
+- Changed standalone preview language from AI verdict claims to docket-preview wording, while ChatGPT/MCP-rendered cases still show `AI Verdict Transcript`.
+- Tightened demo integrity around Uniswap quotes: demo/mock quotes now display as demo-only in the courtroom and receipt instead of `Route prepared`.
+- Fixed MCP `query_agent_reputation` output schema to declare an array, updated MCP prompt/tool descriptions to accept ENS names, and made MCP smoke call `inspect_wallet_evidence` for the BEEF/CAFE sample defendant.
+- Added a standard `ui/notifications/tool-result` listener to the MCP widget shell in addition to the ChatGPT `window.openai` globals bridge.
+- Switched `pnpm test` to run the repo's Vitest suite, fixed the Vitest alias for paths with spaces, and added ENS/address resolver plus env config coverage.
+- Made setup readiness more conservative for ENS by marking placeholder agent ENS names as manual verification instead of automatically ready.
+- Validation so far: `pnpm lint`, `pnpm typecheck`, and `pnpm test` pass with 5 Vitest files and 8 tests.
+- Applied UI audit quick wins after the first Vercel deploy: the home ENS/address field now starts empty with a visible `halldon.eth or 0x...` placeholder, has a compact visible label, includes a restrained sample defendant button, and mobile visual order shows the 3D courtroom before the evidence rail.
+- Updated e2e coverage for empty initial input, placeholder text, sample button visibility, absence of `COURT RECESS`, and mobile stage-before-evidence ordering.
+- Final local validation for this pass: `pnpm lint`, `pnpm typecheck`, `pnpm test`, clean `pnpm build`, `pnpm test:e2e` with 26/26 tests, local `pnpm test:mcp`, and `pnpm scorecard` passed. One chained `pnpm test:mcp` attempt failed only because Playwright had already shut down its temporary web server.
+- Deployed the polished build to Vercel production and aliased it to `https://wallet-court.vercel.app`.
+- Production smoke passed: `NEXT_PUBLIC_APP_URL=https://wallet-court.vercel.app pnpm test:mcp`, route HEAD checks for `/`, `/agents`, `/setup`, `/trial`, `/case/sample-defendant`, and `/mcp`, Browser QA with no console errors, and Playwright live desktop/mobile canvas checks.
+- Live canvas proof: desktop canvas 730x588.5 with nonzero data URL length 14446; mobile canvas 374x518 with nonzero data URL length 7918; mobile stage top 234.5 renders before evidence top 754.5.
+- Remaining launch hardening: cache evidence snapshots with an `evidenceSetId`, store raw Uniswap quotes behind a `quoteId`, replace the nested MCP iframe with a direct widget resource, update/rescan the OpenAI Platform draft against Vercel, add real wallet signing/tx hash capture, and configure sponsor-confirmed ERC-8004 registry addresses.
+
 ### Reduced-interaction courtroom pass
 
 - Simplified the home courtroom around one primary action: submit a wallet address from the top bar.
@@ -192,6 +224,23 @@
 - The draft has not been submitted for review. Do not submit until the MCP URL is on stable production hosting rather than a Cloudflare quick tunnel.
 - ChatGPT web still does not show Wallet Court in the composer/app picker for this account even though Developer Mode is enabled. That appears to be an account/UI entitlement issue, not an MCP-server issue, because Platform scanning succeeds.
 
+### Vercel production pass
+
+- Deployed Wallet Court to Vercel under `halldon-team/wallet-court`.
+- Stable production URL: `https://wallet-court.vercel.app`.
+- Production MCP URL: `https://wallet-court.vercel.app/mcp`.
+- Upgraded `next` and `eslint-config-next` from `15.5.6` to `15.5.19` after Vercel blocked deployment on a vulnerable Next.js version.
+- Added production Vercel env vars for app URL, chain/demo flags, Uniswap API, Ethereum RPC, Google credentials JSON, ENS agent names, and `DAMAGES_PAYMENT_ENS`.
+- Updated the judge ENS default to `halldon.eth`.
+- Added `payhalldon.eth` as the court-ordered damages ENS in case data, the sentence panel, the case receipt, `/agents`, MCP structured content, setup readiness, docs, and tests.
+- Changed production Ethereum RPC from `https://eth.llamarpc.com` to `https://ethereum.publicnode.com` after the former returned Cloudflare challenge HTML to server requests.
+- Production ENS/MCP check: `halldon.eth` resolves as judge to `0xCd3D98d28617B919aeF45a88ba33B97b76f43d16`, and `payhalldon.eth` resolves as damages recipient to `0x33bC83c0b453c8FC3009fd3c7a1825aB8bC28b69`.
+- Production Uniswap check: `/api/uniswap/quote` returns `mode=real`, `status=quoted`, and a request ID for a valid Ethereum address.
+- Production BigQuery check: credentials are present, but ERC-8004 registry addresses remain missing, so `/api/google/erc8004` honestly returns setup-required rows.
+- Production visual smoke: `https://wallet-court.vercel.app/` hydrates, shows `halldon.eth`/`payhalldon.eth`, renders a nonblank WebGL canvas about 730x606, and has no horizontal overflow.
+- Local build script now clears `.next` before building to avoid stale Next.js artifact races observed during repeated local builds.
+- Playwright e2e now runs with two workers instead of fully parallel six-worker WebGL load, which keeps the 3D courtroom smoke stable.
+
 ### What changed
 
 - Added Next.js App Router scaffold with TypeScript, Tailwind, Vitest, Playwright, and validation scripts.
@@ -223,11 +272,10 @@
 ### Blocked
 
 - ChatGPT web app-picker testing is blocked because this account currently does not expose Wallet Court/custom developer app selection in the composer menu, even after Developer Mode is enabled.
-- Public app review submission is blocked until the MCP endpoint is hosted on a stable production domain rather than the current Cloudflare quick tunnel.
+- OpenAI Platform app review submission is blocked until the existing draft is updated from the old Cloudflare tunnel to the stable Vercel MCP URL.
 - API Playground model execution is blocked by the current OpenAI Platform usage/billing limit, although raw MCP tool discovery works.
-- Real ENS resolution requires `ETHEREUM_RPC_URL` and configured ENS names.
-- Real Uniswap quotes require `UNISWAP_API_KEY`.
-- Real BigQuery/ERC-8004 results require Google credentials and registry addresses.
+- Non-Halldon placeholder ENS agent names require owned ENS names/text records if they should resolve.
+- Real BigQuery/ERC-8004 results require sponsor registry addresses.
 - Current local Node is `20.20.2`; package scripts are pinned to `pnpm@10.15.1` and currently validate on Node 20, while `.nvmrc` documents the preferred Node 22 path.
 
 ### Test results
@@ -262,13 +310,14 @@
 - Latest MCP prompt pass: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, local `pnpm test:mcp`, tunneled `pnpm test:mcp`, and `pnpm scorecard` passed.
 - Latest OpenAI Platform draft prep: `pnpm lint`, `pnpm typecheck`, `pnpm test`, clean `pnpm build`, `pnpm validate`, `pnpm test:e2e` with 26/26 tests, `pnpm scorecard`, local `pnpm test:mcp`, and tunneled `NEXT_PUBLIC_APP_URL=https://inn-sleeve-purchasing-magic.trycloudflare.com pnpm test:mcp` passed.
 - One `pnpm build` attempt failed after a partial `.next` state reported missing modules for existing routes; clearing generated `.next` and rebuilding fixed it, and the subsequent clean build plus `pnpm validate` passed.
+- Latest Vercel pass: `pnpm validate`, `pnpm test:e2e` with 26/26 tests using two workers, `pnpm scorecard`, production `NEXT_PUBLIC_APP_URL=https://wallet-court.vercel.app pnpm test:mcp`, live page curl checks, live Playwright visual smoke, live ENS check, and live Uniswap quote check passed. The final e2e run emitted only local `NO_COLOR`/`FORCE_COLOR` warnings from the Playwright web server.
 - Previous local SWC native package warning is resolved after refreshing dependencies.
 - Visual QA: passed desktop and mobile canvas smoke. Canvas sizes were 658x801 and 372x538, and `toDataURL` lengths were nonzero.
 - README recovery check: `README.md` is present and now covered by `pnpm scorecard`.
 
 ### Next target
 
-- Deploy the app to stable production hosting and update `NEXT_PUBLIC_APP_URL` plus the OpenAI Platform MCP URL away from the quick tunnel.
+- Update the OpenAI Platform app draft to `https://wallet-court.vercel.app/mcp` and rerun Platform MCP scan/domain verification.
 - Resolve the ChatGPT Developer Mode picker/account issue or use an account that exposes developer app selection.
 - Record a final sponsor demo against the stable URL.
 - Add real wallet transaction providers for richer swap/trade evidence.

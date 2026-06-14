@@ -17,7 +17,7 @@ import {
   VolumeX,
   WalletCards,
 } from "lucide-react";
-import type { CourtCase, WalletEvidenceItem } from "@/lib/types";
+import type { CourtCase, RedemptionQuote, WalletEvidence, WalletEvidenceItem } from "@/lib/types";
 import { sampleCase } from "@/lib/sample-data";
 import { CourtroomScene } from "@/components/courtroom/CourtroomScene";
 
@@ -38,12 +38,13 @@ export function CourtroomExperience({
   showWalletSubmission = !embedded,
 }: CourtroomExperienceProps) {
   const [courtCase, setCourtCase] = useState(initialCourtCase);
-  const [walletInput, setWalletInput] = useState("");
+  const [walletInput, setWalletInput] = useState<string>(showWalletSubmission ? "" : defendantInput(initialCourtCase));
   const [trialLoading, setTrialLoading] = useState(false);
   const [trialNotice, setTrialNotice] = useState<string | undefined>();
   const transcript = courtCase.transcript;
   const evidence = courtCase.evidence.evidence;
-  const walletLabel = `${courtCase.wallet.slice(0, 6)}...${courtCase.wallet.slice(-4)}`;
+  const walletLabel = defendantLabel(courtCase);
+  const walletDetail = shortAddress(courtCase.wallet);
   const guilty = transcript?.juryVote.guilty ?? 8;
   const total = transcript?.juryVote.total ?? 11;
   const [hydrated, setHydrated] = useState(false);
@@ -53,7 +54,8 @@ export function CourtroomExperience({
 
   useEffect(() => {
     setCourtCase(initialCourtCase);
-  }, [initialCourtCase]);
+    if (showWalletSubmission) setWalletInput("");
+  }, [initialCourtCase, showWalletSubmission]);
 
   useEffect(() => {
     const canvas = document.createElement("canvas");
@@ -65,7 +67,7 @@ export function CourtroomExperience({
   async function submitWalletTrial(nextWallet: string) {
     const trimmedWallet = nextWallet.trim();
     if (!trimmedWallet) {
-      setTrialNotice("Enter a wallet address.");
+      setTrialNotice("Enter an ENS name or Ethereum address.");
       return;
     }
     setTrialLoading(true);
@@ -76,13 +78,17 @@ export function CourtroomExperience({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ address: trimmedWallet }),
       });
-      const json = (await response.json()) as TrialResponse;
+      const json = await readTrialResponse(response);
       if (!response.ok || !json.courtCase) {
         throw new Error(json.error ?? "Trial failed.");
       }
       setCourtCase(json.courtCase);
-      setWalletInput("");
-      setTrialNotice("Wallet docket updated.");
+      setWalletInput(json.courtCase.evidence.resolvedFrom.ensName ?? json.courtCase.evidence.resolvedFrom.input ?? json.courtCase.wallet);
+      setTrialNotice(
+        json.courtCase.evidence.resolvedFrom.kind === "ens"
+          ? `Resolved ${json.courtCase.evidence.resolvedFrom.ensName} and updated the docket.`
+          : "Wallet docket updated.",
+      );
     } catch (trialError) {
       setTrialNotice(trialError instanceof Error ? trialError.message : "Trial failed.");
     } finally {
@@ -95,25 +101,27 @@ export function CourtroomExperience({
       className={embedded ? "min-h-screen bg-[#060a0f] p-1.5 text-[#f7f2e8]" : "min-h-screen bg-[#060a0f] p-1.5 text-[#f7f2e8]"}
       data-court-hydrated={hydrated ? "true" : "false"}
     >
-      <section className="court-shell mx-auto grid min-h-[calc(100vh-12px)] max-w-[1368px] grid-rows-[auto_1fr_auto] overflow-hidden rounded-[8px] xl:h-[calc(100vh-12px)] xl:min-h-0">
+      <section className="court-shell mx-auto grid min-h-[calc(100vh-12px)] max-w-[1368px] grid-rows-[auto_1fr_auto] overflow-hidden rounded-[8px] lg:h-[calc(100vh-12px)] lg:min-h-0">
         <TopBar
           showWalletSubmission={showWalletSubmission}
           trialLoading={trialLoading}
           trialNotice={trialNotice}
           walletInput={walletInput}
           walletLabel={walletLabel}
+          walletDetail={walletDetail}
           onSubmitWalletTrial={submitWalletTrial}
           onWalletInputChange={setWalletInput}
         />
 
-        <div className="grid min-h-0 grid-cols-1 overflow-hidden xl:grid-cols-[246px_minmax(0,1fr)_286px] 2xl:grid-cols-[252px_minmax(0,1fr)_300px]">
+        <div className="grid min-h-0 grid-cols-1 overflow-hidden lg:grid-cols-[226px_minmax(0,1fr)_276px] xl:grid-cols-[246px_minmax(0,1fr)_286px] 2xl:grid-cols-[252px_minmax(0,1fr)_300px]">
           <EvidencePanel
             evidence={evidence}
+            summary={courtCase.evidence.summary}
             selectedEvidenceId={selectedEvidence?.id}
           />
           <section
             id="courtroom-stage"
-            className="court-stage relative min-h-[520px] overflow-hidden border-y border-[#1d2a32] bg-[#120c07] xl:min-h-0 xl:border-x xl:border-y-0"
+            className="court-stage relative order-1 min-h-[520px] overflow-hidden border-y border-[#1d2a32] bg-[#120c07] lg:order-none lg:min-h-0 lg:border-x lg:border-y-0"
           >
             {webglSupported === undefined ? (
               <SceneLoadingOverlay />
@@ -143,12 +151,25 @@ export function CourtroomExperience({
   );
 }
 
+async function readTrialResponse(response: Response): Promise<TrialResponse> {
+  const contentType = response.headers.get("content-type") ?? "";
+  if (contentType.includes("application/json")) {
+    return (await response.json()) as TrialResponse;
+  }
+
+  const text = await response.text();
+  return {
+    error: text.trim() ? "Trial server returned a non-JSON error. Refresh the demo server and try again." : "Trial server returned an empty response.",
+  };
+}
+
 function TopBar({
   showWalletSubmission,
   trialLoading,
   trialNotice,
   walletInput,
   walletLabel,
+  walletDetail,
   onSubmitWalletTrial,
   onWalletInputChange,
 }: {
@@ -157,6 +178,7 @@ function TopBar({
   trialNotice?: string;
   walletInput: string;
   walletLabel: string;
+  walletDetail: string;
   onSubmitWalletTrial: (wallet: string) => Promise<void>;
   onWalletInputChange: (wallet: string) => void;
 }) {
@@ -166,7 +188,7 @@ function TopBar({
         <Gavel className="h-7 w-7 shrink-0 text-[var(--parchment-light)] drop-shadow-[0_0_8px_rgba(246,185,54,0.28)]" />
         <h1 className="shrink-0 text-2xl font-black tracking-normal">Wallet Court</h1>
         <div className="hidden h-7 w-px bg-white/12 sm:block" />
-        <p className="hidden truncate text-xs font-black text-[var(--amber)] sm:block">
+        <p className="hidden truncate text-xs font-black text-[var(--amber)] xl:block">
           Your wallet is guilty until proven profitable
         </p>
       </div>
@@ -179,20 +201,23 @@ function TopBar({
             void onSubmitWalletTrial(walletInput);
           }}
         >
-          <input
-            aria-label="Wallet address"
-            className="min-h-9 rounded-[4px] border border-[#7d552b]/75 bg-[#0b0d0f]/72 px-3 font-mono text-xs font-black text-[#f7f2e8] outline-none ring-[var(--cyan)]/0 transition placeholder:text-[#9daab5] focus:ring-2"
-            disabled={trialLoading}
-            onChange={(event) => onWalletInputChange(event.target.value)}
-            placeholder="0x wallet address"
-            value={walletInput}
-          />
+          <label className="grid gap-1">
+            <span className="text-[9px] font-black uppercase tracking-[0.14em] text-[#f2dfad]">ENS or wallet address</span>
+            <input
+              aria-label="ENS name or wallet address"
+              className="min-h-9 rounded-[4px] border border-[#7d552b]/75 bg-[#0b0d0f]/72 px-3 font-mono text-xs font-black text-[#f7f2e8] outline-none ring-[var(--cyan)]/0 transition placeholder:text-[#9daab5] focus:ring-2"
+              disabled={trialLoading}
+              onChange={(event) => onWalletInputChange(event.target.value)}
+              placeholder="halldon.eth or 0x..."
+              value={walletInput}
+            />
+          </label>
           <button
-            className="inline-flex min-h-9 items-center justify-center gap-2 rounded-[4px] border border-[#3f2c13] bg-[linear-gradient(180deg,#f4d57f,#c99430)] px-4 text-xs font-black text-[#1b1206] shadow-[inset_1px_1px_0_rgba(255,255,219,0.46),inset_-1px_-2px_0_rgba(76,43,19,0.38),0_2px_0_rgba(0,0,0,0.44)] disabled:cursor-wait disabled:opacity-70"
+            className="inline-flex min-h-9 items-center justify-center gap-2 self-end rounded-[4px] border border-[#3f2c13] bg-[linear-gradient(180deg,#f4d57f,#c99430)] px-4 text-xs font-black text-[#1b1206] shadow-[inset_1px_1px_0_rgba(255,255,219,0.46),inset_-1px_-2px_0_rgba(76,43,19,0.38),0_2px_0_rgba(0,0,0,0.44)] disabled:cursor-wait disabled:opacity-70"
             disabled={trialLoading}
           >
             {trialLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Scale className="h-4 w-4" />}
-            {trialLoading ? "Calling court" : "Submit wallet"}
+            {trialLoading ? "Calling court" : "Put on trial"}
           </button>
           {trialNotice ? (
             <p className="min-h-4 text-[10px] font-black uppercase tracking-[0.08em] text-[#f2dfad] sm:col-span-2" role="status">
@@ -214,6 +239,7 @@ function TopBar({
         <span className="court-control font-mono" title="Current defendant">
           <WalletCards className="h-4 w-4 text-[#c7c3ff]" />
           {walletLabel}
+          {walletDetail !== walletLabel ? <span className="hidden text-[#9daab5] xl:inline">{walletDetail}</span> : null}
         </span>
       </div>
     </header>
@@ -222,13 +248,15 @@ function TopBar({
 
 function EvidencePanel({
   evidence,
+  summary,
   selectedEvidenceId,
 }: {
   evidence: WalletEvidenceItem[];
+  summary: WalletEvidence["summary"];
   selectedEvidenceId?: string;
 }) {
   return (
-    <aside id="evidence-panel" className="min-h-0 border-r border-[#5b3a1a] bg-[linear-gradient(180deg,rgba(48,32,16,0.96),rgba(8,13,16,0.96))] p-2">
+    <aside id="evidence-panel" className="order-2 min-h-0 border-r border-[#5b3a1a] bg-[linear-gradient(180deg,rgba(48,32,16,0.96),rgba(8,13,16,0.96))] p-2 lg:order-none">
       <div className="court-bevel mb-2 flex items-center justify-between rounded-[4px] px-2 py-1">
         <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.04em] text-[#f2dfad]">
           <Scale className="h-5 w-5 text-[#c99430]" />
@@ -237,7 +265,7 @@ function EvidencePanel({
         <span className="text-[9px] font-black uppercase tracking-[0.12em] text-[#d8c18c]">Filed</span>
       </div>
 
-      <div className="no-scrollbar flex flex-col gap-1.5 overflow-visible xl:max-h-[calc(100vh-134px)] xl:overflow-auto">
+      <div className="no-scrollbar flex flex-col gap-1.5 overflow-visible lg:max-h-[calc(100vh-134px)] lg:overflow-auto">
         {evidence.map((item) => {
           const tone = evidenceTone(item.category);
           return (
@@ -257,9 +285,9 @@ function EvidencePanel({
                 <div className="mt-0.5 flex items-end justify-between gap-2">
                   <div>
                     <div className={`text-[17px] font-black leading-none ${item.amountUsd && item.amountUsd < 0 ? tone.amount : "text-[var(--cyan)]"}`}>
-                      {typeof item.amountUsd === "number" ? formatUsd(item.amountUsd) : item.confidence}
+                      {evidenceValueLabel(item)}
                     </div>
-                    <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.02em] text-[#9daab5]">{evidenceMeta(item)}</div>
+                    <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.02em] text-[#9daab5]">{evidenceMeta(item, summary)}</div>
                   </div>
                   <span className="shrink-0 text-right text-[10px] text-[#9daab5]">{evidenceDateLabel(item)}</span>
                 </div>
@@ -285,9 +313,29 @@ function SceneHolograms({
   walletLabel: string;
   selectedEvidence?: WalletEvidenceItem;
 }) {
-  const firstLoss = selectedEvidence?.amountUsd ?? courtCase.evidence.evidence[0]?.amountUsd ?? -1842.73;
+  const transcript = courtCase.transcript;
+  const verdictLabel = (transcript?.verdict ?? "pending").toUpperCase();
+  const firstLoss = selectedEvidence?.amountUsd ?? courtCase.evidence.evidence[0]?.amountUsd;
+  const hasLimitedEvidence = courtCase.evidence.status !== "complete" || courtCase.evidence.evidence.some((item) => item.category === "unknown");
+  const evidenceStatusCards = courtCase.mode === "demo/mock"
+    ? [
+        ["BOUGHT HIGH", "$3,672"],
+        ["SOLD LOW", "$1,829"],
+        ["LOSS", typeof firstLoss === "number" ? formatUsd(firstLoss) : "FILED"],
+      ]
+    : hasLimitedEvidence
+    ? [
+        ["LIMITED DATA", "DEMO-SAFE"],
+        ["INDEXER", "PENDING"],
+        ["SCAN", "FALLBACK"],
+      ]
+    : [
+        ["EXHIBIT", selectedEvidence?.title.toUpperCase() ?? "EVIDENCE"],
+        ["VALUE", typeof firstLoss === "number" ? formatUsd(firstLoss) : "FILED"],
+        ["TX COUNT", courtCase.evidence.summary.transactionCount?.toLocaleString() ?? "LIVE"],
+      ];
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 hidden xl:block">
+    <div className="pointer-events-none absolute inset-0 z-10 hidden lg:block">
       <div className="holo holo-cyan absolute left-[6%] top-[8%] w-[130px] rotate-[-5deg]">
         <div className="text-lg">ONCHAIN</div>
         <div className="text-lg">EVIDENCE</div>
@@ -295,21 +343,23 @@ function SceneHolograms({
       </div>
 
       <div className="absolute left-[15%] top-[36%] grid w-[112px] gap-1.5 rotate-[-8deg]">
-        <MiniHolo tone="red" title="BOUGHT HIGH" value="$3,672" />
-        <MiniHolo tone="red" title="SOLD LOW" value="$1,829" />
-        <MiniHolo tone="red" title="LOSS" value={formatUsd(firstLoss)} />
+        {evidenceStatusCards.map(([title, value]) => (
+          <MiniHolo key={title} tone="red" title={title} value={value} />
+        ))}
       </div>
 
-      <div className="holo holo-pink absolute right-[10%] top-[7%] w-[126px] rotate-[4deg]">
+      <div className="holo holo-pink absolute right-[8%] top-[7%] w-[152px] rotate-[4deg]">
         <div>JURY</div>
         <div>VERDICT</div>
         <div className="mt-3 text-2xl">{guilty} / {total}</div>
-        <div className="text-2xl">GUILTY</div>
+        <div className="text-xl leading-none tracking-normal">{verdictLabel}</div>
       </div>
 
       <div className="holo holo-cyan absolute bottom-[36%] left-[48%] w-[116px] rotate-[6deg]">
         <div>{walletLabel}</div>
-        <div className="text-[11px] normal-case tracking-normal">Wallet Address</div>
+        <div className="text-[11px] normal-case tracking-normal">
+          {courtCase.evidence.resolvedFrom.kind === "ens" ? "ENS defendant" : "Wallet address"}
+        </div>
       </div>
 
       <div className="absolute right-[8%] top-[55%] grid w-[106px] gap-1.5 rotate-[-10deg]">
@@ -374,7 +424,7 @@ function SceneFallback({
           stepped aside for a transcript-first view.
         </p>
         <div className="mt-4 grid gap-2 rounded-[7px] border border-white/10 bg-black/24 p-3 text-left text-sm">
-          <ProofRowCompact label="Wallet" value={`${courtCase.wallet.slice(0, 6)}...${courtCase.wallet.slice(-4)}`} />
+          <ProofRowCompact label="Wallet" value={defendantLabel(courtCase)} />
           <ProofRowCompact label="Focused exhibit" value={selectedEvidence?.title ?? "Evidence"} />
           <ProofRowCompact label="Verdict" value={transcript?.verdict ?? "LLM required"} />
         </div>
@@ -406,17 +456,14 @@ function VerdictPanel({
   const transcript = courtCase.transcript;
   const quote = courtCase.quote;
   const damagesRecipient = courtCase.damagesRecipient;
-  const swapStatus =
-    quote?.status === "quoted"
-      ? "Route prepared. Connect a wallet from the trial flow to execute."
-      : quote?.unavailableReason ?? "No fake quote or tx hash is generated.";
+  const swapStatus = readableSwapStatus(quote);
   return (
-    <aside id="verdict-panel" className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-2 overflow-hidden border-l border-[#5b3a1a] bg-[linear-gradient(180deg,rgba(48,32,16,0.96),rgba(8,13,16,0.96))] p-2">
+    <aside id="verdict-panel" className="order-3 grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-2 overflow-hidden border-l border-[#5b3a1a] bg-[linear-gradient(180deg,rgba(48,32,16,0.96),rgba(8,13,16,0.96))] p-2 lg:order-none">
       <section className="parchment-panel min-h-0 rounded-[4px] p-3">
         <div className="relative z-10 mb-2 grid grid-cols-[1fr_auto] items-start gap-3">
           <div>
             <p className="official-label">Court Record</p>
-            <h2 className="font-serif text-[1.08rem] font-black leading-tight text-[#2b190d]">AI Verdict Transcript</h2>
+            <h2 className="font-serif text-[1.08rem] font-black leading-tight text-[#2b190d]">{transcriptTitle(courtCase)}</h2>
             <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#7d552b]">
               Docket {courtCase.id}
             </p>
@@ -432,7 +479,7 @@ function VerdictPanel({
             <>
               <div className="official-row flex items-start justify-between gap-3 border-t-0 pt-0">
                 <span className="official-label">Defendant</span>
-                <span className="text-right font-mono font-black">Analyzing wallet {courtCase.wallet.slice(0, 6)}...{courtCase.wallet.slice(-4)}</span>
+                <span className="text-right font-mono font-black">Analyzing {defendantLabel(courtCase)}</span>
               </div>
               <div className="official-row grid grid-cols-2 gap-2 text-[10px] font-bold uppercase tracking-[0.04em] text-[#5d3918]">
                 <span>Scanning onchain history</span>
@@ -466,7 +513,7 @@ function VerdictPanel({
                 <p className="mt-1 font-serif text-sm font-black text-[#1f5b2a]">Recommendation: Mandatory redemption via Uniswap</p>
               </div>
               <p className="mt-2 border-t border-[#7d552b]/35 pt-2 text-center font-serif text-base font-black text-[#1f5b2a]">
-                The court has spoken
+                {courtClosingLine(courtCase)}
               </p>
             </>
           ) : (
@@ -496,7 +543,7 @@ function VerdictPanel({
             {damagesRecipient.ensName}
           </div>
           <div className="mt-1 truncate text-[10px] font-bold text-[#5d3918]">
-            {damagesRecipient.address ?? damagesRecipient.status}
+            {damagesRecipient.address ?? recipientStatusLabel(damagesRecipient.status)}
           </div>
         </div>
         <div className="swap-ledger relative z-10 mt-2.5 rounded-[3px] p-2.5">
@@ -599,6 +646,7 @@ function compactSummary(item: WalletEvidenceItem) {
   if (item.category === "bad_token_purchase") return item.tokenSymbol ? `Zombie Inu (${item.tokenSymbol})` : "Token purchase gone cold";
   if (item.category === "gas") return "Total Gas Spent";
   if (item.category === "dust") return "Dust Balance";
+  if (item.category === "unknown") return "Demo-safe scan";
   return item.summary;
 }
 
@@ -612,13 +660,28 @@ function witnessNote(item?: WalletEvidenceItem) {
   return item.summary;
 }
 
-function evidenceMeta(item: WalletEvidenceItem) {
+function evidenceMeta(item: WalletEvidenceItem, summary: WalletEvidence["summary"]) {
   if (item.category === "failed_trade") return `ETH -> ${item.tokenSymbol ?? "UNKNOWN"}`;
   if (item.category === "bad_token_purchase") return `99.9B ${item.tokenSymbol ?? "TOKEN"}`;
-  if (item.category === "gas") return "237 Transactions";
-  if (item.category === "dust") return "17 Tokens";
+  if (item.category === "gas") return summary.transactionCount ? `${summary.transactionCount.toLocaleString()} Transactions` : "Tx Count";
+  if (item.category === "dust") return summary.tokenCount ? `${summary.tokenCount.toLocaleString()} Tokens` : "Token Balance";
   if (item.category === "missed_opportunity") return "Opportunity Cost";
+  if (item.category === "unknown") return "Setup-limited";
   return item.confidence;
+}
+
+function evidenceValueLabel(item: WalletEvidenceItem) {
+  if (typeof item.amountUsd === "number") return formatUsd(item.amountUsd);
+  if (item.category === "unknown") return "limited";
+  return item.confidence;
+}
+
+function readableSwapStatus(quote?: RedemptionQuote) {
+  if (quote?.mode === "demo/mock") return "Demo quote only. Add a Uniswap API key and wallet signature for sponsor proof.";
+  if (quote?.status === "quoted") return "Live quote ready. Wallet signature is required before any transaction is sent.";
+  if (quote?.status === "setup-required") return "Demo-safe route shown. Add a Uniswap API key for live quote execution.";
+  if (quote?.status === "unavailable") return "Route could not be quoted live; the redemption path remains visible for demo review.";
+  return "No fake quote or tx hash is generated.";
 }
 
 function shortDate(value?: string) {
@@ -631,10 +694,44 @@ function shortDate(value?: string) {
 function evidenceDateLabel(item: WalletEvidenceItem) {
   if (item.category === "gas") return "All Time";
   if (item.category === "dust") return "Current";
+  if (item.category === "unknown") return "Demo-safe";
   return shortDate(item.occurredAt) ?? item.source;
 }
 
 function formatUsd(value: number) {
   const sign = value < 0 ? "-" : "";
   return `${sign}$${Math.abs(value).toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
+}
+
+function recipientStatusLabel(status: string) {
+  if (status === "resolved") return "ENS resolved";
+  if (status === "configured-unresolved") return "ENS configured";
+  return "ENS setup needed";
+}
+
+function shortAddress(address: string) {
+  if (address.length <= 13) return address;
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+function defendantLabel(courtCase: CourtCase) {
+  return courtCase.evidence.resolvedFrom.kind === "ens" && courtCase.evidence.resolvedFrom.ensName
+    ? courtCase.evidence.resolvedFrom.ensName
+    : shortAddress(courtCase.wallet);
+}
+
+function defendantInput(courtCase: CourtCase) {
+  return courtCase.evidence.resolvedFrom.ensName ?? courtCase.evidence.resolvedFrom.input ?? courtCase.wallet;
+}
+
+function transcriptTitle(courtCase: CourtCase) {
+  if (courtCase.transcriptSource === "chatgpt") return "AI Verdict Transcript";
+  if (courtCase.transcriptSource === "sample") return "Sample Verdict Transcript";
+  return "Docket Preview";
+}
+
+function courtClosingLine(courtCase: CourtCase) {
+  if (courtCase.transcriptSource === "chatgpt") return "The court has spoken";
+  if (courtCase.transcriptSource === "sample") return "Sample court has spoken";
+  return "Preview docket prepared";
 }

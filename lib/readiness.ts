@@ -14,6 +14,15 @@ export function getSetupReadiness(): ReadinessItem[] {
   const config = getConfig();
   const hasUniswap = Boolean(config.UNISWAP_API_KEY);
   const hasRpc = Boolean(config.ETHEREUM_RPC_URL || config.ALCHEMY_API_KEY);
+  const agentNames = [
+    config.AGENT_JUDGE_ENS,
+    config.AGENT_PROSECUTOR_ENS,
+    config.AGENT_DEFENSE_ENS,
+    config.AGENT_WITNESS_ENS,
+    config.AGENT_BAILIFF_ENS,
+    config.DAMAGES_PAYMENT_ENS,
+  ];
+  const hasPlaceholderAgentNames = agentNames.some((name) => name.includes("walletcourt.eth"));
   const hasGoogleCredentials = Boolean(
     config.GOOGLE_CLOUD_PROJECT_ID && (config.GOOGLE_APPLICATION_CREDENTIALS || config.GOOGLE_APPLICATION_CREDENTIALS_JSON),
   );
@@ -44,9 +53,11 @@ export function getSetupReadiness(): ReadinessItem[] {
     {
       id: "ens-agents",
       label: "ENS court agents",
-      status: hasRpc ? "ready" : "setup-required",
+      status: hasRpc ? (hasPlaceholderAgentNames ? "manual" : "ready") : "setup-required",
       detail: hasRpc
-        ? "Agent ENS names can be resolved and text records inspected."
+        ? hasPlaceholderAgentNames
+          ? "RPC is configured, but placeholder agent ENS names still need owned names/text records or live verification on /agents."
+          : "Agent ENS names can be resolved and text records inspected. Verify resolved status on /agents."
         : "Agent names are configured, but real ENS resolution needs an Ethereum RPC path.",
       variables: [
         "AGENT_JUDGE_ENS",

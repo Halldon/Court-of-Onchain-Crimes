@@ -6,7 +6,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const courtCase = { ...sampleCase, id };
   const transcript = courtCase.transcript;
-  const walletLabel = `${courtCase.wallet.slice(0, 6)}...${courtCase.wallet.slice(-4)}`;
+  const walletLabel = courtCase.evidence.resolvedFrom.ensName ?? `${courtCase.wallet.slice(0, 6)}...${courtCase.wallet.slice(-4)}`;
 
   return (
     <main className="min-h-screen bg-[#060a0f] p-4 text-[#f7f2e8] sm:p-6">
@@ -139,8 +139,10 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
                 <div className="mt-1 text-sm text-[#c3cfca]">for {courtCase.quote?.amountOut ?? courtCase.quote?.tokenOut ?? "quote"}</div>
               </div>
               <p className="mt-3 text-xs leading-5 text-[#a8b3b8]">
-                {courtCase.quote?.status === "quoted"
-                  ? "Wallet signature required before any transaction is sent."
+                {courtCase.quote?.mode === "demo/mock"
+                  ? "Demo quote only. A live Uniswap quote plus wallet signature is required for sponsor proof."
+                  : courtCase.quote?.status === "quoted"
+                    ? "Live quote ready. Wallet signature required before any transaction is sent."
                   : courtCase.quote?.unavailableReason ?? "No fake quote or tx hash generated."}
               </p>
             </section>
@@ -153,7 +155,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
               <div className="mt-4 grid gap-2 text-sm">
                 <ProofRow label="ENS agents" value={`${courtCase.agents.length} configured`} />
                 <ProofRow label="Damages ENS" value={courtCase.damagesRecipient.ensName} />
-                <ProofRow label="Uniswap" value={courtCase.quote?.status ?? "setup-required"} />
+                <ProofRow label="Uniswap" value={uniswapProofLabel(courtCase.quote)} />
                 <ProofRow label="BigQuery" value="setup-required until credentials" />
                 <ProofRow label="LLM court" value={transcript ? "trial JSON validated" : "unavailable"} />
                 <ProofRow label="Transaction ID" value={courtCase.txHash ?? "none in demo/mock mode"} />
@@ -199,4 +201,10 @@ function formatReceiptDate(value: string) {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+function uniswapProofLabel(quote: typeof sampleCase.quote) {
+  if (!quote) return "setup-required";
+  if (quote.mode === "demo/mock") return "demo/mock quote";
+  return quote.status;
 }

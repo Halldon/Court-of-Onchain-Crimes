@@ -1,5 +1,6 @@
 import { createPublicClient, formatEther, formatUnits, http, isAddress } from "viem";
 import { mainnet } from "viem/chains";
+import { normalize } from "viem/ens";
 import { getConfig } from "@/lib/config";
 import { sampleEvidence, SAMPLE_WALLET } from "@/lib/sample-data";
 import type { WalletEvidence, WalletEvidenceItem } from "@/lib/types";
@@ -7,18 +8,67 @@ import type { WalletEvidence, WalletEvidenceItem } from "@/lib/types";
 const STABLECOINS = new Set(["USDC", "USDT", "DAI", "USDE", "PYUSD", "GUSD", "LUSD"]);
 
 export function normalizeAddress(address: string): `0x${string}` {
-  if (!isAddress(address)) {
+  if (!isAddress(address, { strict: false })) {
     throw new Error("Invalid Ethereum address.");
   }
-  return address as `0x${string}`;
+  return address.toLowerCase() as `0x${string}`;
+}
+
+export async function resolveWalletIdentifier(input: string): Promise<WalletEvidence["resolvedFrom"] & { address: `0x${string}` }> {
+  const trimmedInput = input.trim();
+  if (!trimmedInput) {
+    throw new Error("Enter an ENS name or Ethereum address.");
+  }
+
+  if (isAddress(trimmedInput, { strict: false })) {
+    return {
+      input: trimmedInput,
+      kind: "address",
+      address: trimmedInput.toLowerCase() as `0x${string}`,
+    };
+  }
+
+  if (!looksLikeEnsName(trimmedInput)) {
+    throw new Error("Enter a valid ENS name or Ethereum address.");
+  }
+
+  const config = getConfig();
+  if (!config.ETHEREUM_RPC_URL) {
+    throw new Error("ETHEREUM_RPC_URL is required to resolve ENS names.");
+  }
+
+  const ensName = normalize(trimmedInput);
+  const client = createPublicClient({
+    chain: mainnet,
+    transport: http(config.ETHEREUM_RPC_URL),
+  });
+  const address = await client.getEnsAddress({ name: ensName });
+  if (!address) {
+    throw new Error(`${ensName} did not resolve to an Ethereum address.`);
+  }
+
+  return {
+    input: trimmedInput,
+    kind: "ens",
+    ensName,
+    address,
+  };
 }
 
 export async function inspectWalletEvidence(inputAddress: string): Promise<WalletEvidence> {
-  const address = normalizeAddress(inputAddress);
+  const resolved = await resolveWalletIdentifier(inputAddress);
+  const address = resolved.address;
   const config = getConfig();
 
   if (address.toLowerCase() === SAMPLE_WALLET.toLowerCase() && config.NEXT_PUBLIC_DEMO_MODE_ALLOWED) {
-    return sampleEvidence;
+    return {
+      ...sampleEvidence,
+      resolvedFrom: {
+        input: resolved.input,
+        kind: resolved.kind,
+        ensName: resolved.ensName,
+      },
+    };
   }
 
   const unavailable: string[] = [];
@@ -97,8 +147,8 @@ export async function inspectWalletEvidence(inputAddress: string): Promise<Walle
     evidence.push({
       id: "ev_limited_wallet_data",
       category: "unknown",
-      title: "Insufficient Evidence",
-      summary: "The court found limited wallet data. Add RPC/Alchemy credentials for a sharper prosecution.",
+      title: "Limited Wallet Data",
+      summary: "The court can still run a demo-safe judgment while richer RPC or indexer evidence is being configured.",
       source: config.ETHEREUM_RPC_URL || config.ALCHEMY_API_KEY ? "real" : "setup-required",
       confidence: "low",
     });
@@ -106,6 +156,11 @@ export async function inspectWalletEvidence(inputAddress: string): Promise<Walle
 
   return {
     address,
+    resolvedFrom: {
+      input: resolved.input,
+      kind: resolved.kind,
+      ensName: resolved.ensName,
+    },
     chainId: config.NEXT_PUBLIC_CHAIN_ID,
     mode: unavailable.length > 0 ? "setup-required" : "real",
     status: unavailable.length > 0 ? "partial" : "complete",
@@ -120,6 +175,10 @@ export async function inspectWalletEvidence(inputAddress: string): Promise<Walle
     evidence,
     unavailable,
   };
+}
+
+function looksLikeEnsName(value: string): boolean {
+  return /^[^\s.]+(\.[^\s.]+)+$/.test(value);
 }
 
 async function fetchAlchemyTokenBalances(address: `0x${string}`): Promise<WalletEvidence["tokenBalances"]> {

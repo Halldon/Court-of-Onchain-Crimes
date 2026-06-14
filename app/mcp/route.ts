@@ -133,7 +133,7 @@ function getPromptDescriptors() {
       arguments: [
         {
           name: "address",
-          description: "Ethereum wallet address to put on trial.",
+          description: "ENS name or Ethereum wallet address to put on trial.",
           required: true,
         },
       ],
@@ -148,7 +148,7 @@ function getPrompt(params: Record<string, unknown> | undefined) {
     throw new Error(`Unknown prompt: ${String(name)}`);
   }
 
-  const address = typeof args.address === "string" && args.address.length > 0 ? args.address : "<wallet-address>";
+  const address = typeof args.address === "string" && args.address.length > 0 ? args.address : "<ens-or-wallet-address>";
   return {
     description: "Wallet Court evidence-bound trial flow.",
     messages: [
@@ -160,7 +160,7 @@ function getPrompt(params: Record<string, unknown> | undefined) {
             `Put wallet ${address} on trial in Wallet Court.`,
             "",
             "Required flow:",
-            "1. Call inspect_wallet_evidence with the wallet address.",
+            "1. Call inspect_wallet_evidence with the ENS name or wallet address.",
             "2. Call resolve_court_agents and use the returned judge ENS plus damagesRecipient ENS in the court record.",
             "3. Call query_agent_reputation.",
             "4. Call get_uniswap_redemption_quote.",
@@ -257,8 +257,8 @@ function getToolDescriptors() {
     {
       name: "inspect_wallet_evidence",
       title: "Inspect wallet evidence",
-      description: "Use this when a wallet address needs onchain evidence before the court can judge it.",
-      inputSchema: objectSchema({ address: { type: "string", description: "Ethereum wallet address." } }, ["address"]),
+      description: "Use this when an ENS name or wallet address needs onchain evidence before the court can judge it.",
+      inputSchema: objectSchema({ address: { type: "string", description: "ENS name or Ethereum wallet address." } }, ["address"]),
       outputSchema: objectSchema({ evidence: { type: "object", description: "Normalized wallet evidence and setup status." } }, ["evidence"]),
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
       _meta: statusMeta("Inspecting wallet…", "Evidence ready"),
@@ -283,7 +283,10 @@ function getToolDescriptors() {
       title: "Query agent reputation",
       description: "Use this when the court needs BigQuery/ERC-8004 validation and reputation data for the agent dashboard.",
       inputSchema: objectSchema({}, []),
-      outputSchema: objectSchema({ reputation: { type: "object", description: "ERC-8004 reputation query status and rows." } }, ["reputation"]),
+      outputSchema: objectSchema(
+        { reputation: { type: "array", items: { type: "object" }, description: "ERC-8004 reputation query status rows." } },
+        ["reputation"],
+      ),
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
       _meta: statusMeta("Querying BigQuery…", "Reputation ready"),
     },
@@ -291,7 +294,7 @@ function getToolDescriptors() {
       name: "get_uniswap_redemption_quote",
       title: "Get Uniswap redemption quote",
       description: "Use this after wallet evidence is known to quote the defendant's symbolic redemption swap.",
-      inputSchema: objectSchema({ address: { type: "string", description: "Ethereum wallet address." } }, ["address"]),
+      inputSchema: objectSchema({ address: { type: "string", description: "ENS name or Ethereum wallet address." } }, ["address"]),
       outputSchema: objectSchema({ quote: { type: "object", description: "Uniswap quote or setup-required status." } }, ["quote"]),
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
       _meta: statusMeta("Requesting Uniswap quote…", "Quote ready"),
@@ -353,7 +356,19 @@ function buildWidgetHtml(appUrl: string) {
           toolResponseMetadata: window.openai?.toolResponseMetadata
         }, "${origin}");
       }
+      function sendToolResult(result) {
+        frame.contentWindow?.postMessage({
+          type: "wallet-court:update",
+          toolOutput: result?.structuredContent,
+          toolResponseMetadata: result?._meta
+        }, "${origin}");
+      }
       window.addEventListener("openai:set_globals", send, { passive: true });
+      window.addEventListener("message", (event) => {
+        const data = event.data || {};
+        if (data.method !== "ui/notifications/tool-result") return;
+        sendToolResult(data.params?.result ?? data.params);
+      }, { passive: true });
       frame.addEventListener("load", send);
       send();
     </script>

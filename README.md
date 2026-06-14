@@ -2,7 +2,7 @@
 
 Wallet Court, also called Roast My Wallet Court, is an ETHGlobal New York 2026 project.
 
-Users connect or enter an Ethereum wallet. Courtroom agents inspect onchain evidence, ask an LLM to judge the case, produce a comedic courtroom verdict, and sentence the defendant to a Uniswap-powered redemption swap.
+Users connect or enter an ENS name or Ethereum wallet address. Courtroom agents inspect onchain evidence, ask an LLM to judge the case, produce a comedic courtroom verdict, and sentence the defendant to a Uniswap-powered redemption swap.
 
 The app is whimsical on the surface and serious underneath: sponsor-critical ENS, Uniswap, and Google BigQuery paths return real setup-required states when credentials are missing instead of pretending that a demo succeeded.
 
@@ -18,8 +18,9 @@ The app is whimsical on the surface and serious underneath: sponsor-critical ENS
 
 ## App Routes
 
+- Production: `https://wallet-court.vercel.app`
 - `/` shows the main voxel courtroom experience.
-- `/trial` lets a user enter a wallet or run the labeled sample defendant flow.
+- `/trial` lets a user enter an ENS name or wallet address, or run the labeled sample defendant flow.
 - `/agents` shows ENS court-agent identity and BigQuery reputation status.
 - `/case/[id]` renders a case receipt.
 - `/widget/courtroom` is the ChatGPT widget surface.
@@ -102,11 +103,12 @@ Google Cloud:
 The app has a BigQuery module and ERC-8004 SQL loader for reputation and validation data. Missing registry addresses are documented as blockers. See `docs/google-cloud.md`.
 
 ChatGPT/OpenAI:
-The intended demo path is a ChatGPT app connected to `/mcp`. Users authorize/connect the app in ChatGPT; Wallet Court does not require or collect end-user OpenAI API keys. The current OpenAI Platform draft can scan the tunneled MCP endpoint and discover all tools, but final submission should use stable production hosting rather than a quick tunnel.
+The intended demo path is a ChatGPT app connected to `/mcp`. Users authorize/connect the app in ChatGPT; Wallet Court does not require or collect end-user OpenAI API keys. The stable production MCP endpoint is `https://wallet-court.vercel.app/mcp`.
 
 ## Demo Integrity
 
 - Sample defendant mode is visibly labeled demo/mock mode.
+- Demo/mock Uniswap quotes are labeled as demo-only and do not count as sponsor proof.
 - Missing credentials produce setup-required states.
 - The court transcript validator rejects model output that cites nonexistent evidence IDs.
 - Uniswap transaction preparation never signs on behalf of the user.
@@ -125,6 +127,7 @@ The intended demo path is a ChatGPT app connected to `/mcp`. Users authorize/con
 ## Current Limitations
 
 - ChatGPT web currently does not show the Wallet Court developer app in the composer picker for this account, even though the OpenAI Platform draft scans successfully.
-- Public ChatGPT app submission needs a stable production MCP URL, not the current Cloudflare quick tunnel.
-- Real ENS and ERC-8004 prize proof still needs owned ENS names/text records and sponsor-confirmed registry addresses.
+- OpenAI Platform app draft should be updated from the old tunnel MCP URL to `https://wallet-court.vercel.app/mcp` before final submission.
+- ERC-8004 prize proof still needs sponsor-confirmed registry addresses.
+- Non-Halldon placeholder agent ENS names still need owned names/text records if they should resolve.
 - A live Uniswap sponsor proof still needs a user-signed transaction hash.

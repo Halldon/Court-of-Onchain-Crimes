@@ -4,6 +4,10 @@ export const SAMPLE_WALLET = "0xBEEF00000000000000000000000000000000CAFE" as con
 
 export const sampleEvidence: WalletEvidence = {
   address: SAMPLE_WALLET,
+  resolvedFrom: {
+    input: SAMPLE_WALLET,
+    kind: "address",
+  },
   chainId: 1,
   mode: "demo/mock",
   status: "partial",
@@ -205,6 +209,7 @@ export const sampleCase: CourtCase = {
   agents: sampleAgents,
   damagesRecipient: sampleDamagesRecipient,
   transcript: sampleTranscript,
+  transcriptSource: "sample",
   quote: {
     mode: "demo/mock",
     status: "quoted",

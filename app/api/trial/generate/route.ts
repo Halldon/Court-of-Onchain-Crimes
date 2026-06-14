@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as { address?: string };
     if (!body.address) {
-      return NextResponse.json({ error: "address is required" }, { status: 400 });
+      return NextResponse.json({ error: "ENS name or Ethereum address is required" }, { status: 400 });
     }
 
     if (body.address.toLowerCase() === SAMPLE_WALLET.toLowerCase()) {
@@ -35,14 +35,17 @@ export async function POST(request: Request) {
       }),
     });
   } catch (error) {
+    const message = error instanceof Error ? error.message : "LLM court unavailable. Evidence inspection remains available.";
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "LLM court unavailable. Evidence inspection remains available.",
+        error: message,
       },
-      { status: 503 },
+      { status: trialErrorStatus(message) },
     );
   }
+}
+
+function trialErrorStatus(message: string) {
+  if (/enter a valid|invalid ethereum address|did not resolve/i.test(message)) return 400;
+  return 503;
 }

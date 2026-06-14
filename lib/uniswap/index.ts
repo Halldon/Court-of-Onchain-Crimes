@@ -31,9 +31,10 @@ export async function getUniswapQuote(input: {
     return {
       mode: "setup-required",
       status: "setup-required",
-      tokenIn: recommendation.tokenIn,
-      tokenOut: recommendation.tokenOut,
-      amountIn: recommendation.amount,
+      tokenIn: displayToken(recommendation.tokenIn),
+      tokenOut: displayToken(recommendation.tokenOut),
+      amountIn: displayAmount(recommendation.amount, recommendation.tokenIn),
+      amountOut: "quote pending",
       unavailableReason: "UNISWAP_API_KEY is missing. No quote was fabricated.",
     };
   }
@@ -61,9 +62,10 @@ export async function getUniswapQuote(input: {
     return {
       mode: "real",
       status: "unavailable",
-      tokenIn: recommendation.tokenIn,
-      tokenOut: recommendation.tokenOut,
-      amountIn: recommendation.amount,
+      tokenIn: displayToken(recommendation.tokenIn),
+      tokenOut: displayToken(recommendation.tokenOut),
+      amountIn: displayAmount(recommendation.amount, recommendation.tokenIn),
+      amountOut: "quote unavailable",
       quoteRaw: json,
       unavailableReason: `Uniswap quote failed with ${response.status}.`,
     };
@@ -76,10 +78,10 @@ export async function getUniswapQuote(input: {
     status: "quoted",
     requestId: typeof json.requestId === "string" ? json.requestId : undefined,
     routing: typeof json.routing === "string" ? json.routing : quote?.routing,
-    tokenIn: recommendation.tokenIn,
-    tokenOut: recommendation.tokenOut,
-    amountIn: quote?.input?.amount ?? recommendation.amount,
-    amountOut: quote?.output?.amount,
+    tokenIn: displayToken(recommendation.tokenIn),
+    tokenOut: displayToken(recommendation.tokenOut),
+    amountIn: displayAmount(quote?.input?.amount ?? recommendation.amount, recommendation.tokenIn),
+    amountOut: quote?.output?.amount ? displayAmount(quote.output.amount, recommendation.tokenOut) : undefined,
     quoteRaw: json,
   };
 }
@@ -206,4 +208,26 @@ function getUniswapHeaders(apiKey: string) {
     "x-erc20eth-enabled": "true",
     "x-permit2-disabled": "false",
   };
+}
+
+function displayToken(token: string) {
+  if (token === NATIVE_ETH) return "ETH";
+  if (token.toLowerCase() === USDC_MAINNET.toLowerCase()) return "USDC";
+  if (token.toLowerCase() === WETH_MAINNET.toLowerCase()) return "WETH";
+  return `${token.slice(0, 6)}...${token.slice(-4)}`;
+}
+
+function displayAmount(amount: string, token: string) {
+  const decimals = token === NATIVE_ETH || token.toLowerCase() === WETH_MAINNET.toLowerCase() ? 18 : 6;
+  const symbol = displayToken(token);
+  try {
+    const raw = BigInt(amount);
+    const divisor = 10n ** BigInt(decimals);
+    const whole = raw / divisor;
+    const fraction = raw % divisor;
+    const fractionText = fraction.toString().padStart(decimals, "0").replace(/0+$/, "").slice(0, 6);
+    return `${whole.toString()}${fractionText ? `.${fractionText}` : ""} ${symbol}`;
+  } catch {
+    return amount.includes(symbol) ? amount : `${amount} ${symbol}`;
+  }
 }

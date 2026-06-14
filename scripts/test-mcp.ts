@@ -1,4 +1,5 @@
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://127.0.0.1:3000";
+const sampleWallet = "0xBEEF00000000000000000000000000000000CAFE";
 
 async function rpc(method: string, params?: Record<string, unknown>) {
   const response = await fetch(`${baseUrl.replace(/\/$/, "")}/mcp`, {
@@ -31,10 +32,18 @@ async function main() {
   if (!promptNames.has("conduct_wallet_trial")) throw new Error("Missing MCP prompt conduct_wallet_trial");
   const prompt = (await rpc("prompts/get", {
     name: "conduct_wallet_trial",
-    arguments: { address: "0x000000000000000000000000000000000000dEaD" },
+    arguments: { address: sampleWallet },
   })) as { messages?: Array<{ content?: { text?: string } }> };
   if (!prompt.messages?.[0]?.content?.text?.includes("inspect_wallet_evidence")) {
     throw new Error("Wallet trial prompt does not describe the evidence flow.");
+  }
+  const sampleInspection = (await rpc("tools/call", {
+    name: "inspect_wallet_evidence",
+    arguments: { address: sampleWallet },
+  })) as { structuredContent?: { evidence?: { address?: string; resolvedFrom?: { input?: string } } } };
+  const inspectedAddress = sampleInspection.structuredContent?.evidence?.address?.toLowerCase();
+  if (inspectedAddress !== sampleWallet.toLowerCase()) {
+    throw new Error(`Sample wallet inspection returned ${inspectedAddress ?? "no address"}`);
   }
   console.log(`MCP smoke passed at ${baseUrl}/mcp`);
 }

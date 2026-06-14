@@ -3,7 +3,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { CanvasTexture, NearestFilter, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
-import type { CourtCase } from "@/lib/types";
+import type { CourtCase, WalletEvidenceItem } from "@/lib/types";
 
 type AnimatedGroupRef = {
   rotation: { y: number };
@@ -34,6 +34,7 @@ export function CourtroomScene({
     courtCase.evidence.evidence.findIndex((item) => item.id === selectedEvidenceId),
   );
   const textures = useVoxelTextures();
+  const verdictLabel = (courtCase.transcript?.verdict ?? "pending").toUpperCase();
   return (
     <Canvas camera={{ position: [6.15, 4.62, 8.05], fov: 39 }} shadows dpr={[1, 1.5]} onCreated={onReady}>
       <CameraRig focusIndex={selectedEvidenceIndex} />
@@ -51,6 +52,7 @@ export function CourtroomScene({
       <Jury
         guilty={courtCase.transcript?.juryVote.guilty ?? 8}
         total={courtCase.transcript?.juryVote.total ?? 11}
+        verdictLabel={verdictLabel}
         focusIndex={selectedEvidenceIndex}
         textures={textures}
       />
@@ -622,7 +624,19 @@ function JudgeHead({ textures }: { textures: VoxelTextures }) {
   );
 }
 
-function Jury({ guilty, total, focusIndex, textures }: { guilty: number; total: number; focusIndex: number; textures: VoxelTextures }) {
+function Jury({
+  guilty,
+  total,
+  verdictLabel,
+  focusIndex,
+  textures,
+}: {
+  guilty: number;
+  total: number;
+  verdictLabel: string;
+  focusIndex: number;
+  textures: VoxelTextures;
+}) {
   const positions = useMemo(
     () =>
       Array.from({ length: total }).map((_, index) => ({
@@ -639,7 +653,12 @@ function Jury({ guilty, total, focusIndex, textures }: { guilty: number; total: 
       {positions.map((position, index) => (
         <JuryMember key={index} position={position} index={index} focusIndex={focusIndex} textures={textures} />
       ))}
-      <FloatingSign position={[4.16, 2.78, -0.96]} color="#ff5b88" lines={["JURY VERDICT", `${guilty} / ${total}`, "GUILTY"]} active={focusIndex === 0} />
+      <FloatingSign
+        position={[4.16, 2.78, -0.96]}
+        color="#ff5b88"
+        lines={["JURY VERDICT", `${guilty} / ${total}`, verdictLabel]}
+        active={focusIndex === 0}
+      />
     </group>
   );
 }
@@ -945,12 +964,18 @@ function EvidenceHolograms({ courtCase, selectedEvidenceId }: { courtCase: Court
           key={item.id}
           position={positions[index]}
           color={colors[index]}
-          lines={[item.title.toUpperCase(), item.amountUsd ? formatUsd(item.amountUsd) : item.confidence.toUpperCase()]}
+          lines={[item.title.toUpperCase(), evidenceHologramValue(item)]}
           active={item.id === selectedEvidenceId}
         />
       ))}
     </group>
   );
+}
+
+function evidenceHologramValue(item: WalletEvidenceItem) {
+  if (item.category === "unknown") return "DEMO-SAFE";
+  if (typeof item.amountUsd === "number") return formatUsd(item.amountUsd);
+  return item.confidence.toUpperCase();
 }
 
 function FloatingSign({

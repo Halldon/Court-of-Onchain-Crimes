@@ -10,9 +10,14 @@ async function expectCourtHydrated(page: Page) {
 test("landing page and courtroom render", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Wallet Court" })).toBeVisible();
-  await expect(page.getByLabel("Wallet address")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Submit wallet" })).toBeVisible();
+  const walletInput = page.getByLabel("ENS name or wallet address");
+  await expect(walletInput).toBeVisible();
+  await expect(walletInput).toHaveValue("");
+  await expect(walletInput).toHaveAttribute("placeholder", "halldon.eth or 0x...");
+  await expect(page.getByRole("button", { name: "Put on trial" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sample" })).toHaveCount(0);
   await expect(page.getByText("Evidence Exhibits")).toBeVisible();
+  await expect(page.getByText("COURT RECESS")).toHaveCount(0);
   await expect(page.getByText("Share Court")).toHaveCount(0);
   await expect(page.getByText(/Courtroom #/i)).toHaveCount(0);
   await expectCourtHydrated(page);
@@ -32,8 +37,8 @@ test("primary wallet submission and subtle audio control respond", async ({ page
   await page.goto("/");
   await expectCourtHydrated(page);
 
-  await page.getByLabel("Wallet address").fill(sampleWallet);
-  await page.getByRole("button", { name: "Submit wallet" }).click();
+  await page.getByLabel("ENS name or wallet address").fill(sampleWallet);
+  await page.getByRole("button", { name: "Put on trial" }).click();
   await expect(page.getByText("Wallet docket updated.")).toBeVisible({ timeout: courtHydrationTimeout });
 
   const soundButton = page.getByRole("button", { name: "Mute ambient court audio" });
@@ -58,10 +63,20 @@ test("secondary courtroom actions stay removed from the home screen", async ({ p
 test("mobile courtroom keeps the wallet form without extra nav controls", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.getByLabel("Wallet address")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Submit wallet" })).toBeVisible();
+  await expect(page.getByLabel("ENS name or wallet address")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Put on trial" })).toBeVisible();
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await expect(page.getByText("Next exhibit")).toHaveCount(0);
+  await expectCourtHydrated(page);
+  const mobileOrder = await page.evaluate(() => {
+    const stage = document.querySelector("#courtroom-stage")?.getBoundingClientRect();
+    const evidence = document.querySelector("#evidence-panel")?.getBoundingClientRect();
+    return {
+      stageTop: stage?.top ?? Number.POSITIVE_INFINITY,
+      evidenceTop: evidence?.top ?? Number.POSITIVE_INFINITY,
+    };
+  });
+  expect(mobileOrder.stageTop).toBeLessThan(mobileOrder.evidenceTop);
 });
 
 test("courtroom has a WebGL fallback", async ({ page }) => {
@@ -93,8 +108,8 @@ test("trial page sample defendant loads", async ({ page }) => {
   await page.goto("/trial");
   await expect(page.getByRole("heading", { name: "Put a wallet on trial" })).toBeVisible({ timeout: courtHydrationTimeout });
   await page.getByRole("button", { name: /Sample defendant/i }).click();
-  await expect(page.getByText("AI Verdict Transcript")).toBeVisible();
-  await expect(page.getByText("The court has spoken")).toBeVisible();
+  await expect(page.getByText("Sample Verdict Transcript")).toBeVisible();
+  await expect(page.getByText("Sample court has spoken")).toBeVisible();
 });
 
 test("agents page shows setup-aware ENS agents", async ({ page }) => {
